@@ -1,0 +1,13 @@
+Generate a self-contained C++23 thought kernel for the following step.
+
+STEP: {{step_description}}
+
+PREVIOUS RESULT:
+{{previous_result}}
+
+Requirements:
+- `int main()` that prints only the answer on stdout
+- Standard library only, no side effects beyond stdout
+- Deterministic and exact
+
+Return only the code block.

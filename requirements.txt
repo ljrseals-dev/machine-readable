@@ -1,0 +1,2 @@
+# The driver uses the Python standard library only (Ollama is called over HTTP).
+# Nothing to install. Python >= 3.10.

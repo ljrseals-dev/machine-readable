@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.machine_thought_cache/
+*.exe
+thought_*
+.DS_Store
+*.o
+*.a
+*.so
+.vscode/
+.idea/
