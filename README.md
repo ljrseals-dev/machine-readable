@@ -69,7 +69,7 @@ machine-thought-ftlc/
 
 This turns probabilistic text generation into **verifiable, high-performance computation** while staying 100 % local.
 
-## How to wire into a Ollama / local-agent workflow
+## How to wire into an Ollama / local-agent workflow
 
 See [docs/INTEGRATION.md](docs/INTEGRATION.md) for a full walkthrough.
 
