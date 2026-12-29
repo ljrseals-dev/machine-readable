@@ -3,12 +3,24 @@
 
 Uses real FTLC if MT_TEST_FTLC=ftlc is set, otherwise a g++ shim (so the logic is testable anywhere).
 """
-import os, shutil, sys, tempfile, unittest
+import json, os, shutil, sys, tempfile, threading, unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import machine_thought_ftlc as mt  # noqa: E402
+
+class FakeOpenAI(BaseHTTPRequestHandler):
+    seen = {}
+    reply = "```cpp\n#include <cstdio>\nint main(){ puts(\"7\"); }\n```"
+    def do_POST(self):
+        FakeOpenAI.seen = {"path": self.path, "auth": self.headers.get("Authorization"),
+                           "body": json.loads(self.rfile.read(int(self.headers["Content-Length"])))}
+        data = json.dumps({"choices": [{"message": {"role": "assistant", "content": FakeOpenAI.reply}}]}).encode()
+        self.send_response(200); self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
+    def log_message(self, *a): pass
+
 
 SUM = '#include <cstdio>\nint main(){ printf("%d\\n", 40 + 2); }\n'
 
@@ -97,6 +109,29 @@ class T(unittest.TestCase):
             r = mt.compile_and_run(f.read_text())
             self.assertIn(r["stage"], ("run",), (f.name, r))
             self.assertTrue(r["stdout"], f.name)
+
+    def test_openai_backend_end_to_end(self):
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), FakeOpenAI)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{srv.server_address[1]}/v1"
+        gen = mt.openai_generate("my-model", base_url=base, api_key="k123")
+        r = mt.think("seven", generate=gen)
+        srv.shutdown()
+        self.assertTrue(r["ok"], r); self.assertEqual(r["stdout"], "7")
+        self.assertEqual(FakeOpenAI.seen["path"], "/v1/chat/completions")
+        self.assertEqual(FakeOpenAI.seen["auth"], "Bearer k123")
+        self.assertEqual(FakeOpenAI.seen["body"]["model"], "my-model")
+        self.assertEqual(FakeOpenAI.seen["body"]["messages"][0]["role"], "system")
+
+    def test_openai_rejects_bad_base_url(self):
+        with self.assertRaises(ValueError):
+            mt.openai_generate("m", base_url="file:///etc/passwd")
+
+    def test_make_generator(self):
+        self.assertTrue(callable(mt.make_generator("ollama")))
+        self.assertTrue(callable(mt.make_generator("openai")))
+        with self.assertRaises(ValueError):
+            mt.make_generator("nope")
 
     def test_cli_entry_point_exists(self):
         self.assertTrue(callable(mt.main))

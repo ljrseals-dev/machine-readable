@@ -4,11 +4,15 @@
     python machine_thought_ftlc.py                      # demo (no model needed)
     python machine_thought_ftlc.py run kernel.cpp       # compile + run a file
     python machine_thought_ftlc.py think "sum 1..100" --model qwen2.5-coder:7b   # needs Ollama
+    python machine_thought_ftlc.py think "sum 1..100" --backend openai --model my-model  # LM Studio / llama.cpp / mlx-lm
 
 Environment:
     FTLC                    compiler to use (default: ftlc)
     MACHINE_THOUGHT_CACHE   cache directory (default: ~/.machine_thought_cache)
     OLLAMA_HOST             Ollama address (default: 127.0.0.1:11434)
+    OPENAI_BASE_URL         OpenAI-compatible server (default: http://127.0.0.1:1234/v1)
+    OPENAI_API_KEY          key for that server (default: not-needed)
+    MT_MODEL                default model name for either backend
 
 IMPORTANT: the policy check and resource limits reduce risk but are NOT a sandbox.
 Run untrusted model output inside an OS-level sandbox (container, sandbox-exec, VM).
@@ -29,7 +33,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Callable, Optional
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"
 
 COMPILE_TIMEOUT = 10.0      # seconds
 RUN_TIMEOUT = 5.0           # seconds
@@ -342,6 +346,41 @@ def ollama_generate(model: str = "qwen2.5-coder:7b", timeout: float = 120.0) -> 
     return generate
 
 
+def openai_generate(model: str = "local-model", base_url: Optional[str] = None,
+                    api_key: Optional[str] = None, timeout: float = 120.0) -> Callable[[str, str], str]:
+    """generate(prompt, system) -> text for any OpenAI-compatible local server
+    (LM Studio, llama.cpp `llama-server`, `mlx_lm.server`, vLLM, ...). Stdlib only.
+
+    base_url defaults to $OPENAI_BASE_URL or http://127.0.0.1:1234/v1 (LM Studio's default).
+    """
+    base = (base_url or os.environ.get("OPENAI_BASE_URL") or "http://127.0.0.1:1234/v1").rstrip("/")
+    if not base.startswith(("http://", "https://")):
+        raise ValueError("base_url must start with http:// or https://")
+    key = api_key or os.environ.get("OPENAI_API_KEY") or "not-needed"
+
+    def generate(prompt: str, system: str) -> str:
+        body = json.dumps({"model": model, "temperature": 0, "stream": False, "messages": [
+            {"role": "system", "content": system}, {"role": "user", "content": prompt}]}).encode()
+        req = urllib.request.Request(base + "/chat/completions", data=body, headers={
+            "Content-Type": "application/json", "Authorization": f"Bearer {key}"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            data = json.load(r)
+        return data["choices"][0]["message"].get("content") or ""
+    return generate
+
+
+BACKENDS = ("ollama", "openai")
+
+
+def make_generator(backend: str = "ollama", model: Optional[str] = None) -> Callable[[str, str], str]:
+    """Pick a model backend by name. model defaults: $MT_MODEL, else a backend-specific default."""
+    if backend == "ollama":
+        return ollama_generate(model or os.environ.get("MT_MODEL") or "qwen2.5-coder:7b")
+    if backend == "openai":
+        return openai_generate(model or os.environ.get("MT_MODEL") or "local-model")
+    raise ValueError(f"unknown backend {backend!r}; choose one of {', '.join(BACKENDS)}")
+
+
 def think(step_description: str, previous_result: Optional[str] = None,
           generate: Optional[Callable[[str, str], str]] = None, retries: int = 2, **run_kw) -> dict:
     """One machine-thought step.
@@ -382,16 +421,17 @@ def main(argv: Optional[list[str]] = None) -> int:
     sub.add_parser("demo", help="run the built-in demo (no model)")
     r = sub.add_parser("run", help="compile and run a C++ file")
     r.add_argument("file")
-    t = sub.add_parser("think", help="ask a local Ollama model to write and run a kernel")
+    t = sub.add_parser("think", help="ask a local model to write and run a kernel")
     t.add_argument("step")
-    t.add_argument("--model", default="qwen2.5-coder:7b")
+    t.add_argument("--backend", choices=BACKENDS, default="ollama")
+    t.add_argument("--model", default=None)
     t.add_argument("--previous", default=None)
     ns = ap.parse_args(argv)
 
     if ns.cmd == "run":
         result = compile_and_run(Path(ns.file).read_text())
     elif ns.cmd == "think":
-        result = think(ns.step, ns.previous, generate=ollama_generate(ns.model))
+        result = think(ns.step, ns.previous, generate=make_generator(ns.backend, ns.model))
     else:
         r1 = think("Compute sum 1..1e6 exactly")
         print(json.dumps(r1, indent=2))

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 - 2026-12-29
+
+- New model backend: `openai_generate()` for any OpenAI-compatible local server (LM Studio, llama.cpp `llama-server`, `mlx_lm.server`, vLLM). Stdlib only.
+- `make_generator(backend, model)` and CLI `think --backend ollama|openai --model NAME`.
+
 ## 0.1.1 - 2026-12-29
 
 Fixes

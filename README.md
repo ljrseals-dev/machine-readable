@@ -19,6 +19,9 @@ Perfect match for fully-local Mac setups (Apple silicon + Intel).
 # With a local Ollama model
 python3 machine_thought_ftlc.py think "exact sum of the first 1000 primes" --model qwen2.5-coder:7b
 
+# Or a LM Studio / llama.cpp / mlx-lm server
+python3 machine_thought_ftlc.py think "exact sum of the first 1000 primes" --backend openai --model <name>
+
 # Tests (real FTLC if installed, else a g++ shim)
 ./scripts/run_tests.sh
 ```

@@ -23,6 +23,18 @@ r2 = think("is that sum prime?", previous_result=r1["stdout"], generate=ollama_g
 ```
 `think()` asks the model for a C++ kernel, compiles and runs it, and on a compile or run error sends the JSON result back to the model for up to 2 fixes. `OLLAMA_HOST` is honoured.
 
+## 2b. Alternative: any OpenAI-compatible local server
+LM Studio, `llama-server` (llama.cpp), `mlx_lm.server` (Apple silicon) and vLLM all speak `/v1/chat/completions`.
+```bash
+export OPENAI_BASE_URL=http://127.0.0.1:1234/v1      # LM Studio default; llama-server is usually :8080/v1
+python3 machine_thought_ftlc.py think "exact sum of the first 1000 primes" --backend openai --model <loaded-model-name>
+```
+```python
+from machine_thought_ftlc import think, openai_generate
+r = think("exact sum of the first 1000 primes", generate=openai_generate("<loaded-model-name>"))
+```
+`OPENAI_API_KEY` is optional for local servers. `MT_MODEL` sets a default model name for either backend.
+
 ## 3. Any other model
 `generate` is just `callable(prompt: str, system: str) -> str`:
 ```python

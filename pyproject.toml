@@ -1,6 +1,6 @@
 [project]
 name = "machine-thought-ftlc"
-version = "0.1.1"
+version = "0.2.0"
 description = "FTLC-powered executable thought pipeline for local AI agents (SimmerX / Ollama style)"
 readme = "README.md"
 requires-python = ">=3.10"
