@@ -1,6 +1,6 @@
 # Machine Thought + FTLC
 
-**Executable reasoning steps for local AI agents** (SimmerX / Ollama style) powered by [FTLC](https://ftlc.sh) — the Faster Than Light Compiler from Rysana.
+**Executable reasoning steps for local AI agents** (Ollama style) powered by [FTLC](https://ftlc.sh) — the Faster Than Light Compiler from Rysana.
 
 Agents should never wait on builds. FTLC compiles short, self-contained C++ “thought kernels” directly to a finished static executable in one process (milliseconds), runs them, and feeds the result straight back into the next reasoning step.
 
@@ -69,7 +69,7 @@ machine-thought-ftlc/
 
 This turns probabilistic text generation into **verifiable, high-performance computation** while staying 100 % local.
 
-## How to wire into a SimmerX / local-agent workflow
+## How to wire into a Ollama / local-agent workflow
 
 See [docs/INTEGRATION.md](docs/INTEGRATION.md) for a full walkthrough.
 
